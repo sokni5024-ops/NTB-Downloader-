@@ -1,0 +1,181 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator account record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Global site configuration for ad rotation, placements, and invite friends settings.",
+      "type": "object",
+      "properties": {
+        "adsEnabled": { "type": "boolean" },
+        "adRotationSeconds": { "type": "number" },
+        "adRandomMode": { "type": "boolean" },
+        "adHeadline": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "adCtaLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "adStyle": { "type": "string", "enum": ["compact", "card"] },
+        "placementTop": { "type": "boolean" },
+        "placementMid": { "type": "boolean" },
+        "placementSidebar": { "type": "boolean" },
+        "placementBottom": { "type": "boolean" },
+        "placementStickyBottom": { "type": "boolean" },
+        "inviteEnabled": { "type": "boolean" },
+        "inviteBadgeLabel": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "inviteTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "inviteDescription": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "inviteButtonLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "inviteShareLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "inviteShareMessage": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "inviteWelcomeText": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "inviteShowStats": { "type": "boolean" },
+        "inviteShowTelegram": { "type": "boolean" },
+        "inviteShowFacebook": { "type": "boolean" },
+        "inviteStyle": { "type": "string", "enum": ["default", "highlight", "compact"] },
+        "inviteBaseUrl": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "hideDouyinSaverBrand": { "type": "boolean" },
+        "hideDouyinSaverFooter": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "adsEnabled",
+        "adRotationSeconds",
+        "adRandomMode",
+        "adHeadline",
+        "adCtaLabel",
+        "adStyle",
+        "placementTop",
+        "placementMid",
+        "placementSidebar",
+        "placementBottom",
+        "placementStickyBottom",
+        "inviteEnabled",
+        "inviteBadgeLabel",
+        "inviteTitle",
+        "inviteDescription",
+        "inviteButtonLabel",
+        "inviteShareLabel",
+        "inviteShareMessage",
+        "inviteWelcomeText",
+        "inviteShowStats",
+        "inviteShowTelegram",
+        "inviteShowFacebook",
+        "inviteStyle",
+        "inviteBaseUrl",
+        "hideDouyinSaverBrand",
+        "hideDouyinSaverFooter",
+        "updatedAt"
+      ]
+    },
+    "AdLink": {
+      "title": "AdLink",
+      "description": "Individual ad destination link for random rotation across placements.",
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 1024,
+          "pattern": "^https?://.+"
+        },
+        "title": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "imageUrl": { "type": "string", "minLength": 0, "maxLength": 1024 },
+        "ctaLabel": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "placement": {
+          "type": "string",
+          "enum": [
+            "all",
+            "top_banner",
+            "mid_workspace",
+            "sidebar_card",
+            "bottom_banner",
+            "sticky_bottom"
+          ]
+        },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "url",
+        "title",
+        "imageUrl",
+        "ctaLabel",
+        "placement",
+        "enabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DownloadFeature": {
+      "title": "DownloadFeature",
+      "description": "Custom extra download feature or external tool link created by an administrator.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "url": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 1024,
+          "pattern": "^https?://.+"
+        },
+        "buttonLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "category": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "enabled": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "description",
+        "url",
+        "buttonLabel",
+        "category",
+        "enabled",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin role directory keyed by Firebase Auth UID."
+    },
+    "/site_config/{configId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Global site settings document (document ID 'main')."
+    },
+    "/ads/{adId}": {
+      "schema": { "$ref": "#/entities/AdLink" },
+      "description": "Pool of unlimited ad links rotated randomly by interval."
+    },
+    "/download_features/{featureId}": {
+      "schema": { "$ref": "#/entities/DownloadFeature" },
+      "description": "Custom download tools and links configured by admin."
+    }
+  }
+}

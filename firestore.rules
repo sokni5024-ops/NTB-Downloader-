@@ -1,0 +1,196 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isPrimaryAdmin() {
+      return isVerified() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() in ['sokni5024@gmail.com', 'musicforyou2060@gmail.com'];
+    }
+
+    function isAdmin() {
+      return isPrimaryAdmin() ||
+        (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidHttpUrl(val) {
+      return val is string && val.size() >= 8 && val.size() <= 1024 && val.matches('^https?://.+');
+    }
+
+    function isValidOptionalHttpUrl(val) {
+      return val is string && (val.size() == 0 || (val.size() <= 1024 && val.matches('^https?://.+')));
+    }
+
+    // Entity Validation Helpers
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll([
+          'adsEnabled', 'adRotationSeconds', 'adRandomMode', 'adHeadline', 'adCtaLabel',
+          'adStyle', 'placementTop', 'placementMid', 'placementSidebar', 'placementBottom',
+          'placementStickyBottom', 'inviteEnabled', 'inviteBadgeLabel', 'inviteTitle',
+          'inviteDescription', 'inviteButtonLabel', 'inviteShareLabel', 'inviteShareMessage',
+          'inviteWelcomeText', 'inviteShowStats', 'inviteShowTelegram', 'inviteShowFacebook',
+          'inviteStyle', 'inviteBaseUrl', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'adsEnabled', 'adRotationSeconds', 'adRandomMode', 'adHeadline', 'adCtaLabel',
+          'adStyle', 'placementTop', 'placementMid', 'placementSidebar', 'placementBottom',
+          'placementStickyBottom', 'inviteEnabled', 'inviteBadgeLabel', 'inviteTitle',
+          'inviteDescription', 'inviteButtonLabel', 'inviteShareLabel', 'inviteShareMessage',
+          'inviteWelcomeText', 'inviteShowStats', 'inviteShowTelegram', 'inviteShowFacebook',
+          'inviteStyle', 'inviteBaseUrl', 'updatedAt'
+        ]) &&
+        data.adsEnabled is bool &&
+        (data.adRotationSeconds is int || data.adRotationSeconds is float) &&
+        data.adRotationSeconds >= 1 && data.adRotationSeconds <= 3600 &&
+        data.adRandomMode is bool &&
+        data.adHeadline is string && data.adHeadline.size() <= 120 &&
+        data.adCtaLabel is string && data.adCtaLabel.size() >= 1 && data.adCtaLabel.size() <= 40 &&
+        data.adStyle in ['compact', 'card'] &&
+        data.placementTop is bool &&
+        data.placementMid is bool &&
+        data.placementSidebar is bool &&
+        data.placementBottom is bool &&
+        data.placementStickyBottom is bool &&
+        data.inviteEnabled is bool &&
+        data.inviteBadgeLabel is string && data.inviteBadgeLabel.size() <= 60 &&
+        data.inviteTitle is string && data.inviteTitle.size() >= 1 && data.inviteTitle.size() <= 120 &&
+        data.inviteDescription is string && data.inviteDescription.size() <= 300 &&
+        data.inviteButtonLabel is string && data.inviteButtonLabel.size() >= 1 && data.inviteButtonLabel.size() <= 40 &&
+        data.inviteShareLabel is string && data.inviteShareLabel.size() >= 1 && data.inviteShareLabel.size() <= 40 &&
+        data.inviteShareMessage is string && data.inviteShareMessage.size() <= 240 &&
+        data.inviteWelcomeText is string && data.inviteWelcomeText.size() <= 160 &&
+        data.inviteShowStats is bool &&
+        data.inviteShowTelegram is bool &&
+        data.inviteShowFacebook is bool &&
+        data.inviteStyle in ['default', 'highlight', 'compact'] &&
+        isValidOptionalHttpUrl(data.inviteBaseUrl) &&
+        data.hideDouyinSaverBrand is bool &&
+        data.hideDouyinSaverFooter is bool &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidAdLink(data) {
+      return data.keys().hasAll([
+          'url', 'title', 'imageUrl', 'ctaLabel', 'placement', 'enabled', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'url', 'title', 'imageUrl', 'ctaLabel', 'placement', 'enabled', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidHttpUrl(data.url) &&
+        data.title is string && data.title.size() <= 120 &&
+        isValidOptionalHttpUrl(data.imageUrl) &&
+        data.ctaLabel is string && data.ctaLabel.size() <= 40 &&
+        data.placement in ['all', 'top_banner', 'mid_workspace', 'sidebar_card', 'bottom_banner', 'sticky_bottom'] &&
+        data.enabled is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidDownloadFeature(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'url', 'buttonLabel', 'category', 'enabled', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'description', 'url', 'buttonLabel', 'category', 'enabled', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.description is string && data.description.size() <= 200 &&
+        isValidHttpUrl(data.url) &&
+        data.buttonLabel is string && data.buttonLabel.size() >= 1 && data.buttonLabel.size() <= 40 &&
+        data.category is string && data.category.size() <= 40 &&
+        data.enabled is bool &&
+        (data.sortOrder is int || data.sortOrder is float) &&
+        data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    // Admin Users Collection
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isAdmin() && isValidAdminUser(incoming()) &&
+        incoming().uid == adminId && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isAdmin() && adminId != request.auth.uid;
+    }
+
+    // Global Site Configuration
+    match /site_config/{configId} {
+      allow get: if isValidId(configId) && configId == 'main';
+      allow list: if isAdmin();
+      allow create: if isValidId(configId) && configId == 'main' && isAdmin() && isValidSiteConfig(incoming());
+      allow update: if isValidId(configId) && configId == 'main' && isAdmin() && isValidSiteConfig(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'adsEnabled', 'adRotationSeconds', 'adRandomMode', 'adHeadline', 'adCtaLabel',
+          'adStyle', 'placementTop', 'placementMid', 'placementSidebar', 'placementBottom',
+          'placementStickyBottom', 'inviteEnabled', 'inviteBadgeLabel', 'inviteTitle',
+          'inviteDescription', 'inviteButtonLabel', 'inviteShareLabel', 'inviteShareMessage',
+          'inviteWelcomeText', 'inviteShowStats', 'inviteShowTelegram', 'inviteShowFacebook',
+          'inviteStyle', 'inviteBaseUrl', 'hideDouyinSaverBrand', 'hideDouyinSaverFooter', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Unlimited Ads Collection
+    match /ads/{adId} {
+      allow get: if isValidId(adId) && (existing().enabled == true || isAdmin());
+      allow list: if resource.data.enabled == true || isAdmin();
+      allow create: if isValidId(adId) && isAdmin() && isValidAdLink(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(adId) && isAdmin() && isValidAdLink(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'url', 'title', 'imageUrl', 'ctaLabel', 'placement', 'enabled', 'updatedAt'
+        ]);
+      allow delete: if isValidId(adId) && isAdmin();
+    }
+
+    // Custom Download Features Collection
+    match /download_features/{featureId} {
+      allow get: if isValidId(featureId) && (existing().enabled == true || isAdmin());
+      allow list: if resource.data.enabled == true || isAdmin();
+      allow create: if isValidId(featureId) && isAdmin() && isValidDownloadFeature(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(featureId) && isAdmin() && isValidDownloadFeature(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'url', 'buttonLabel', 'category', 'enabled', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(featureId) && isAdmin();
+    }
+  }
+}

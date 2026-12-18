@@ -1,0 +1,8 @@
+{
+  "name": "NTB Downloader",
+  "description": "Batch Douyin video downloader powered by DouyinSaver. Paste unlimited Douyin links, select the exact number of videos to download, and save HD MP4 or MP3 without watermark.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
