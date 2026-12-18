@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Archive,
+  ArrowLeft,
   CheckCircle2,
   ClipboardPaste,
   Download,
@@ -22,6 +23,7 @@ import JSZip from 'jszip';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { AdSlot } from './components/AdSlot';
 import { AdminManagerPanel } from './components/AdminManagerPanel';
+import { AdImage } from './components/AdImage';
 import { CustomFeaturesSection } from './components/CustomFeaturesSection';
 import { InviteFriendsSection } from './components/InviteFriendsSection';
 import { VideoPreviewModal } from './components/VideoPreviewModal';
@@ -163,6 +165,32 @@ export default function App() {
   const [myInviteCode] = useState<string>(() => getOrCreateMyInviteCode());
   const [friendsJoined, setFriendsJoined] = useState<number>(0);
   const [serverAppUrl, setServerAppUrl] = useState<string>('');
+  const [showAdModal, setShowAdModal] = useState<boolean>(false);
+  const [adTimeLeft, setAdTimeLeft] = useState<number>(15);
+  const [pendingExtractAction, setPendingExtractAction] = useState<(() => void) | null>(null);
+
+  useEffect(() => {
+    let timer: NodeJS.Timeout;
+    if (showAdModal && adTimeLeft > 0) {
+      timer = setTimeout(() => {
+        setAdTimeLeft((prev) => prev - 1);
+      }, 1000);
+    }
+    return () => clearTimeout(timer);
+  }, [showAdModal, adTimeLeft]);
+
+  const handleTriggerExtractClick = () => {
+    const linksToProcess = extraction.validLinks.slice(0, resolvedLimit);
+    if (linksToProcess.length === 0 || isExtracting) return;
+
+    if (siteConfig.adsEnabled) {
+      setAdTimeLeft(15);
+      setShowAdModal(true);
+      setPendingExtractAction(() => handleExtractVideos);
+    } else {
+      void handleExtractVideos();
+    }
+  };
 
   const loadSiteData = useCallback(async (adminAccess: boolean) => {
     try {
@@ -754,15 +782,17 @@ export default function App() {
             >
               {t.navInvite}
             </a>
-            <button
-              type="button"
-              onClick={() => setActiveView((prev) => (prev === 'admin' ? 'downloader' : 'admin'))}
-              className={`hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 dark:hover:text-white ${
-                activeView === 'admin' ? 'text-rose-600 font-semibold dark:text-rose-400' : ''
-              }`}
-            >
-              {t.navAdmin}
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setActiveView((prev) => (prev === 'admin' ? 'downloader' : 'admin'))}
+                className={`hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 dark:hover:text-white ${
+                  activeView === 'admin' ? 'text-rose-600 font-semibold dark:text-rose-400' : ''
+                }`}
+              >
+                {t.navAdmin}
+              </button>
+            )}
           </nav>
 
           <div className="shrink-0">
@@ -871,13 +901,15 @@ export default function App() {
                 <span>{darkMode ? 'Light' : 'Dark'}</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setActiveView('admin')}
-                className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 whitespace-nowrap shrink-0 md:hidden dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-              >
-                {t.navAdmin}
-              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setActiveView('admin')}
+                  className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 whitespace-nowrap shrink-0 md:hidden dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  {t.navAdmin}
+                </button>
+              )}
             </div>
           </div>
 
@@ -1137,7 +1169,7 @@ export default function App() {
                   <button
                     type="button"
                     disabled={resolvedLimit === 0}
-                    onClick={handleExtractVideos}
+                    onClick={handleTriggerExtractClick}
                     className="flex w-full items-center justify-center gap-2 rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rose-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
                   >
                     <Download className="h-4 w-4" />
@@ -1685,6 +1717,104 @@ export default function App() {
           void downloadSingleItem(item);
         }}
       />
+
+      {showAdModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center justify-between mb-4">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
+                {siteConfig.adHeadline || 'Sponsored Ad'}
+              </span>
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                {adTimeLeft > 0
+                  ? lang === 'km'
+                    ? `សូមរង់ចាំ ${adTimeLeft} វិនាទី...`
+                    : `Please wait ${adTimeLeft}s...`
+                  : lang === 'km'
+                  ? 'រួចរាល់!'
+                  : 'Ready!'}
+              </span>
+            </div>
+
+            {(() => {
+              const activeAds = ads.filter((a) => a.enabled);
+              const currentAd =
+                activeAds.length > 0
+                  ? activeAds[Math.floor(Math.random() * activeAds.length)]
+                  : null;
+              const adUrl = currentAd?.url || 'https://movie-play-drama-hd-2027.vercel.app/?ref=GLD-9NBH-62WG';
+              return (
+                <div className="space-y-4">
+                  <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 aspect-video flex items-center justify-center dark:border-slate-800 dark:bg-slate-800/50">
+                    {currentAd?.imageUrl ? (
+                      <AdImage
+                        src={currentAd.imageUrl}
+                        alt={currentAd.title || 'Ad banner'}
+                        className="w-full h-full object-cover"
+                        fallback={
+                          <div className="p-4 text-center text-xs text-slate-400">
+                            {currentAd.title || siteConfig.adHeadline}
+                          </div>
+                        }
+                      />
+                    ) : (
+                      <div className="p-6 text-center">
+                        <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                          {currentAd?.title || siteConfig.adHeadline}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                          NTB Downloader Partner Ad
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  <a
+                    href={adUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block w-full text-center rounded-lg bg-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-200 transition-colors dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  >
+                    {currentAd?.ctaLabel || siteConfig.adCtaLabel || 'Open Link'} ↗
+                  </a>
+                </div>
+              );
+            })()}
+
+            <div className="mt-6 flex items-center justify-end gap-3">
+              {adTimeLeft > 0 ? (
+                <button
+                  type="button"
+                  disabled
+                  className="w-full rounded-xl bg-slate-200 px-4 py-3 text-xs font-bold text-slate-500 cursor-not-allowed dark:bg-slate-800 dark:text-slate-400"
+                >
+                  {lang === 'km'
+                    ? `សូមរង់ចាំ ${adTimeLeft} វិនាទី...`
+                    : `Please wait ${adTimeLeft}s...`}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.open('https://movie-play-drama-hd-2027.vercel.app/?ref=GLD-9NBH-62WG', '_blank');
+                    setShowAdModal(false);
+                    if (pendingExtractAction) {
+                      pendingExtractAction();
+                      setPendingExtractAction(null);
+                    }
+                  }}
+                  className="w-full rounded-xl bg-rose-600 px-4 py-3 text-xs font-bold text-white hover:bg-rose-700 transition-colors shadow-lg shadow-rose-600/25 flex items-center justify-center gap-2"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  <span>
+                    {lang === 'km' ? 'Bottom Back (បន្តទាញយក)' : 'Bottom Back (Continue)'}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

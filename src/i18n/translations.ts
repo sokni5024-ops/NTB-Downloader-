@@ -90,7 +90,7 @@ export const TRANSLATIONS: Record<
     navAction: 'បិទភ្ជាប់ Link',
     heroTitle: 'ទាញយកវីដេអូ Douyin គ្មាន Logo ជាក្រុម',
     heroSubtitle:
-      'បិទភ្ជាប់ Link វីដេអូ Douyin គ្មានដែនកំណត់ (Unlimited) ជ្រើសរើសចំនួនវីដេអូដែលត្រូវការ ហើយទាញយកព្រមគ្នាក្នុងគុណភាព HD តាមរយៈ DouyinSaver។',
+      'បិទភ្ជាប់ Link វីដេអូ Douyin គ្មានដែនកំណត់ (Unlimited) ជ្រើសរើសចំនួនវីដេអូដែលត្រូវការ ហើយទាញយកព្រមគ្នាក្នុងគុណភាព HD។',
     poweredBy: 'ដំណើរការដោយ douyinsaver.com',
     pasteSectionTitle: 'បិទភ្ជាប់ Link វីដេអូ Douyin (គ្មានដែនកំណត់)',
     pastePlaceholder:
@@ -166,7 +166,7 @@ export const TRANSLATIONS: Record<
     slideshowNotice: (count) => `ប្រភេទរូបភាពស្លាយ (${count} សន្លឹក)`,
     btnDownloadPhotosZip: 'ទាញយករូបភាពទាំងអស់ (ZIP)',
     clipboardError: 'មិនអាចអាន Clipboard បានទេ សូមចុច Ctrl+V ដើម្បី Paste ដោយផ្ទាល់។',
-    footerNote: 'NTB Downloader · Batch Douyin Media Utility powered by DouyinSaver',
+    footerNote: 'NTB Downloader · Batch Douyin Media Utility',
   },
   en: {
     brand: 'NTB Downloader',
@@ -177,7 +177,7 @@ export const TRANSLATIONS: Record<
     navAction: 'Paste Links',
     heroTitle: 'Batch Douyin Video Downloader Without Watermark',
     heroSubtitle:
-      'Paste unlimited Douyin links at once, choose the exact number of videos to fetch or download, and save HD MP4 or MP3 files powered by DouyinSaver.',
+      'Paste unlimited Douyin links at once, choose the exact number of videos to fetch or download, and save HD MP4 or MP3 files.',
     poweredBy: 'Powered by douyinsaver.com',
     pasteSectionTitle: 'Paste Douyin Video Links (Unlimited)',
     pastePlaceholder:
