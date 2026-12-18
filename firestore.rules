@@ -62,7 +62,7 @@ service cloud.firestore {
           'placementStickyBottom', 'inviteEnabled', 'inviteBadgeLabel', 'inviteTitle',
           'inviteDescription', 'inviteButtonLabel', 'inviteShareLabel', 'inviteShareMessage',
           'inviteWelcomeText', 'inviteShowStats', 'inviteShowTelegram', 'inviteShowFacebook',
-          'inviteStyle', 'inviteBaseUrl', 'updatedAt'
+          'inviteStyle', 'inviteBaseUrl', 'hideDouyinSaverBrand', 'hideDouyinSaverFooter', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
           'adsEnabled', 'adRotationSeconds', 'adRandomMode', 'adHeadline', 'adCtaLabel',
@@ -70,7 +70,7 @@ service cloud.firestore {
           'placementStickyBottom', 'inviteEnabled', 'inviteBadgeLabel', 'inviteTitle',
           'inviteDescription', 'inviteButtonLabel', 'inviteShareLabel', 'inviteShareMessage',
           'inviteWelcomeText', 'inviteShowStats', 'inviteShowTelegram', 'inviteShowFacebook',
-          'inviteStyle', 'inviteBaseUrl', 'updatedAt'
+          'inviteStyle', 'inviteBaseUrl', 'hideDouyinSaverBrand', 'hideDouyinSaverFooter', 'updatedAt'
         ]) &&
         data.adsEnabled is bool &&
         (data.adRotationSeconds is int || data.adRotationSeconds is float) &&

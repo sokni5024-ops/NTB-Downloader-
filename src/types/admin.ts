@@ -96,6 +96,6 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   inviteShowFacebook: true,
   inviteStyle: 'default',
   inviteBaseUrl: '',
-  hideDouyinSaverBrand: false,
+  hideDouyinSaverBrand: true,
   hideDouyinSaverFooter: false,
 };
