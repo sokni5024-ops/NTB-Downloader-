@@ -351,9 +351,16 @@ export default function App() {
           signal,
         });
 
-        const data = await res.json();
+        const text = await res.text();
+        let data: any = {};
+        try {
+          data = JSON.parse(text);
+        } catch {
+          data = { error: text.slice(0, 100) || 'Failed to extract video' };
+        }
+
         if (!res.ok) {
-          throw new Error(data?.error || 'Failed to extract video');
+          throw new Error(data?.error || `Failed to extract video (${res.status})`);
         }
 
         const qualities = Array.isArray(data.qualities) ? data.qualities : [];
