@@ -123,6 +123,7 @@ export async function fetchPublicSiteConfig(): Promise<SiteConfig> {
       inviteBaseUrl: '',
       hideDouyinSaverBrand: Boolean(data.hideDouyinSaverBrand ?? DEFAULT_SITE_CONFIG.hideDouyinSaverBrand),
       hideDouyinSaverFooter: Boolean(data.hideDouyinSaverFooter ?? DEFAULT_SITE_CONFIG.hideDouyinSaverFooter),
+      hideCustomFeatures: Boolean(data.hideCustomFeatures ?? DEFAULT_SITE_CONFIG.hideCustomFeatures),
     };
   } catch {
     return DEFAULT_SITE_CONFIG;
@@ -162,6 +163,7 @@ export async function saveSiteConfigToFirestore(config: SiteConfig): Promise<voi
     inviteBaseUrl: '',
     hideDouyinSaverBrand: Boolean(config.hideDouyinSaverBrand),
     hideDouyinSaverFooter: Boolean(config.hideDouyinSaverFooter),
+    hideCustomFeatures: Boolean(config.hideCustomFeatures),
     updatedAt: serverTimestamp(),
   };
 

@@ -6,19 +6,28 @@ import { isSafeHttpUrl } from '../services/siteConfigService';
 interface CustomFeaturesSectionProps {
   features: DownloadFeatureItem[];
   lang: Language;
+  hidden?: boolean;
 }
 
-export function CustomFeaturesSection({ features, lang }: CustomFeaturesSectionProps) {
+export function CustomFeaturesSection({ features, lang, hidden = false }: CustomFeaturesSectionProps) {
+  if (hidden) return null;
   const activeFeatures = features.filter((f) => f.enabled && isSafeHttpUrl(f.url));
   if (activeFeatures.length === 0) return null;
 
   return (
     <section id="more-tools" className="mt-12">
-      <div className="flex items-center gap-2">
-        <Layers className="h-4 w-4 text-rose-600 dark:text-rose-400" />
-        <h2 className="text-lg font-bold text-slate-950 dark:text-white">
-          {lang === 'km' ? 'មុខងារទាញយកបន្ថែម' : 'More Download Features'}
-        </h2>
+      <div>
+        <div className="flex items-center gap-2">
+          <Layers className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+          <h2 className="text-lg font-bold text-slate-950 dark:text-white">
+            {lang === 'km' ? 'មុខងារទាញយកបន្ថែម' : 'More Download Features'}
+          </h2>
+        </div>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          {lang === 'km'
+            ? 'មុខងារដែលបានបើកនៅទីនេះ នឹងភ្ជាប់ដោយស្វ័យប្រវត្តិទៅកាន់ប្រអប់ Paste Link ខាងលើ។'
+            : 'Enabled features here automatically sync with the main link paste box above.'}
+        </p>
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

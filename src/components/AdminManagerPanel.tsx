@@ -40,6 +40,7 @@ import {
 } from '../types/admin';
 import type { Language } from '../types/downloader';
 import { buildRealInviteUrl } from '../utils/inviteLinks';
+import { PLATFORM_PRESETS } from '../utils/platformRegistry';
 import { AdImage } from './AdImage';
 import { InviteFriendsSection } from './InviteFriendsSection';
 
@@ -957,22 +958,74 @@ export function AdminManagerPanel({
       {/* TAB 2: CUSTOM DOWNLOAD FEATURES */}
       {activeTab === 'features' && (
         <div className="space-y-6">
+          {/* Visibility Toggle for Extra Download Features Section */}
+          <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+            <label className="flex cursor-pointer items-center justify-between gap-4">
+              <div>
+                <h2 className="text-sm font-bold text-slate-950 dark:text-white">
+                  {km
+                    ? 'លាក់ផ្នែក «មុខងារទាញយកបន្ថែម» ពីទំព័រមុខ'
+                    : 'Hide "More Download Features" section on homepage'}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  {km
+                    ? 'ពេលបើក ផ្នែកមុខងារទាញយកបន្ថែមខាងក្រោមនឹងត្រូវលាក់ពីអ្នកប្រើប្រាស់ ប៉ុន្តែមុខងារដែលបានបើក (On) នៅតែភ្ជាប់ស្វ័យប្រវត្តិទៅប្រអប់ Paste Link ដដែល។'
+                    : 'When enabled, hides the extra feature cards from visitors while keeping enabled platforms synced with the link box.'}
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={config.hideCustomFeatures}
+                onChange={(e) =>
+                  onConfigChange({ ...config, hideCustomFeatures: e.target.checked })
+                }
+                className="h-5 w-5 shrink-0 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+              />
+            </label>
+          </div>
+
           <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
             <h2 className="text-sm font-bold text-slate-950 dark:text-white">
               {km ? 'បន្ថែមមុខងារ Download ផ្សេងៗដោយខ្លួនឯង' : 'Add Custom Download Feature'}
             </h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               {km
-                ? 'បង្កើតប៊ូតុង ឬឧបករណ៍ទាញយកថ្មី (ឧ. TikTok, Facebook, YouTube) និងដាក់ Link ដោយខ្លួនឯង។'
-                : 'Add custom download tools or external links to display on the main page.'}
+                ? 'រាល់មុខងារដែលអ្នកបន្ថែម និងបើក (On) នៅទីនេះ នឹង Update ដោយស្វ័យប្រវត្តិទៅកាន់ប្រអប់ Paste Link ខាងមុខភ្លាមៗ (ឧ. YouTube, TikTok, Facebook, Instagram...)។'
+                : 'Any feature you add and enable here automatically syncs to the main Downloader paste box (title, platform badges, and URL detection).'}
             </p>
+
+            {/* Quick 1-click platform presets */}
+            <div className="mt-3">
+              <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {km ? 'ជ្រើសរើសគំរូរហ័ស (ចុចម្តងបំពេញស្វ័យប្រវត្តិ)៖' : 'Quick platform presets:'}
+              </span>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {PLATFORM_PRESETS.map((preset) => (
+                  <button
+                    key={preset.key}
+                    type="button"
+                    onClick={() => {
+                      setNewFeatTitle(preset.defaultTitle);
+                      setNewFeatUrl(preset.defaultUrl);
+                      setNewFeatBtn(preset.defaultButtonLabel);
+                      setNewFeatCategory(preset.defaultCategory);
+                      setNewFeatDesc(km ? preset.defaultDescriptionKm : preset.defaultDescriptionEn);
+                      setFeatureError('');
+                    }}
+                    className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-rose-700 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
+                  >
+                    + {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <input
                 type="text"
                 value={newFeatTitle}
                 onChange={(e) => setNewFeatTitle(e.target.value)}
-                placeholder={km ? 'ឈ្មោះមុខងារ (ឧ. TikTok Downloader)' : 'Feature Title'}
+                placeholder={km ? 'ឈ្មោះមុខងារ (ឧ. YouTube Downloader)' : 'Feature Title (e.g. YouTube Downloader)'}
                 className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               />
               <input
@@ -989,13 +1042,19 @@ export function AdminManagerPanel({
                 placeholder={km ? 'អក្សរលើប៊ូតុង' : 'Button Label'}
                 className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               />
-              <input
-                type="text"
+              <select
                 value={newFeatCategory}
                 onChange={(e) => setNewFeatCategory(e.target.value)}
-                placeholder={km ? 'ប្រភេទ (ឧ. Video, MP3)' : 'Category'}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-              />
+                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                aria-label="Category"
+              >
+                <option value="Video">Video</option>
+                <option value="Short Video">Short Video</option>
+                <option value="MP3">MP3 / Audio</option>
+                <option value="Social">Social</option>
+                <option value="Photos">Photos</option>
+                <option value="Other">Other</option>
+              </select>
               <input
                 type="text"
                 value={newFeatDesc}

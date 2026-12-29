@@ -24,6 +24,7 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import { AdSlot } from './components/AdSlot';
 import { AdminManagerPanel } from './components/AdminManagerPanel';
 import { AdImage } from './components/AdImage';
+import { CookiesManagerCard, type PerLinkCookieEntry } from './components/CookiesManagerCard';
 import { CustomFeaturesSection } from './components/CustomFeaturesSection';
 import { InviteFriendsSection } from './components/InviteFriendsSection';
 import { VideoPreviewModal } from './components/VideoPreviewModal';
@@ -35,6 +36,14 @@ import {
   fetchDownloadFeatures,
   fetchPublicSiteConfig,
 } from './services/siteConfigService';
+import {
+  clearAutoSaveSnapshot,
+  formatRemainingTime,
+  loadAutoSaveEnabled,
+  loadValidAutoSave,
+  persistAutoSaveEnabled,
+  saveAutoSaveSnapshot,
+} from './utils/tempAutoSave';
 import {
   DEFAULT_SITE_CONFIG,
   type AdLinkItem,
@@ -56,6 +65,14 @@ import {
   formatDuration,
   pickDefaultQuality,
 } from './utils/douyinLinks';
+import {
+  buildActivePlatforms,
+  buildSupportedSummary,
+  formatEpisodeFilename,
+  getPlatformBadgeClass,
+  matchPlatformForUrl,
+} from './utils/platformRegistry';
+import { summarizeCookieBadge } from './utils/cookiesParser';
 import {
   getOrCreateMyInviteCode,
   getOrCreateVisitorId,
@@ -103,7 +120,15 @@ export default function App() {
 
   const t = TRANSLATIONS[lang];
 
-  const [rawInput, setRawInput] = useState<string>('');
+  // 1-hour temporary auto-save snapshot (strict TTL expiration, never written to Firestore)
+  const initialAutoSaveRef = useRef<ReturnType<typeof loadValidAutoSave> | undefined>(undefined);
+  if (initialAutoSaveRef.current === undefined) {
+    initialAutoSaveRef.current = loadAutoSaveEnabled() ? loadValidAutoSave() : null;
+  }
+
+  const [rawInput, setRawInput] = useState<string>(
+    () => initialAutoSaveRef.current?.inputText ?? ''
+  );
   const [clipboardMessage, setClipboardMessage] = useState<string>('');
 
   // Batch count limit ("all" or positive integer)
@@ -168,6 +193,135 @@ export default function App() {
   const [showAdModal, setShowAdModal] = useState<boolean>(false);
   const [adTimeLeft, setAdTimeLeft] = useState<number>(15);
   const [pendingExtractAction, setPendingExtractAction] = useState<(() => void) | null>(null);
+  const [copiedRowId, setCopiedRowId] = useState<string | null>(null);
+
+  const [autoSave1hEnabled, setAutoSave1hEnabled] = useState<boolean>(() =>
+    loadAutoSaveEnabled()
+  );
+  const [autoSaveExpiresAt, setAutoSaveExpiresAt] = useState<number | null>(
+    () => initialAutoSaveRef.current?.expiresAt ?? null
+  );
+  const [autoSaveNow, setAutoSaveNow] = useState<number>(() => Date.now());
+
+  // Multi-site cookies.txt (kept in tab memory; optionally auto-saved locally for 1 hour)
+  const [globalCookiesText, setGlobalCookiesText] = useState<string>(
+    () => initialAutoSaveRef.current?.globalCookiesText ?? ''
+  );
+  const [globalCookiesFileName, setGlobalCookiesFileName] = useState<string>(
+    () => initialAutoSaveRef.current?.globalCookiesFileName ?? ''
+  );
+  const [perLinkCookies, setPerLinkCookies] = useState<Record<string, PerLinkCookieEntry>>(
+    () => initialAutoSaveRef.current?.perLinkCookies ?? {}
+  );
+
+  // Standardized sequential episode naming (NTB-Downloader-EP01 - Title.mp4)
+  const [episodeNamingEnabled, setEpisodeNamingEnabled] = useState<boolean>(
+    () => initialAutoSaveRef.current?.episodeNamingEnabled ?? true
+  );
+  const [includeTitleInFilename, setIncludeTitleInFilename] = useState<boolean>(
+    () => initialAutoSaveRef.current?.includeTitleInFilename ?? true
+  );
+  const [seriesName, setSeriesName] = useState<string>(
+    () => initialAutoSaveRef.current?.seriesName ?? ''
+  );
+  const [startEpisodeNumber, setStartEpisodeNumber] = useState<number>(
+    () => initialAutoSaveRef.current?.startEpisodeNumber ?? 1
+  );
+
+  // Debounced 1-hour auto-save whenever cookies, pasted links, or episode settings change
+  const skipFirstAutoSaveRef = useRef(true);
+  useEffect(() => {
+    if (skipFirstAutoSaveRef.current) {
+      skipFirstAutoSaveRef.current = false;
+      return;
+    }
+    if (!autoSave1hEnabled) return;
+    const timer = window.setTimeout(() => {
+      const saved = saveAutoSaveSnapshot({
+        inputText: rawInput,
+        globalCookiesText,
+        globalCookiesFileName,
+        perLinkCookies,
+        episodeNamingEnabled,
+        includeTitleInFilename,
+        seriesName,
+        startEpisodeNumber,
+      });
+      setAutoSaveExpiresAt(saved ? saved.expiresAt : null);
+      setAutoSaveNow(Date.now());
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [
+    autoSave1hEnabled,
+    rawInput,
+    globalCookiesText,
+    globalCookiesFileName,
+    perLinkCookies,
+    episodeNamingEnabled,
+    includeTitleInFilename,
+    seriesName,
+    startEpisodeNumber,
+  ]);
+
+  // Periodically update remaining countdown and auto-wipe after 1 hour
+  useEffect(() => {
+    if (!autoSaveExpiresAt) return;
+    const interval = window.setInterval(() => {
+      const now = Date.now();
+      setAutoSaveNow(now);
+      if (now >= autoSaveExpiresAt) {
+        clearAutoSaveSnapshot();
+        setAutoSaveExpiresAt(null);
+        setGlobalCookiesText('');
+        setGlobalCookiesFileName('');
+        setPerLinkCookies({});
+        setRawInput('');
+        setSeriesName('');
+        setStartEpisodeNumber(1);
+        setIncludeTitleInFilename(true);
+      }
+    }, 30000);
+    return () => window.clearInterval(interval);
+  }, [autoSaveExpiresAt]);
+
+  const handleToggleAutoSave1h = (enabled: boolean) => {
+    setAutoSave1hEnabled(enabled);
+    persistAutoSaveEnabled(enabled);
+    if (!enabled) {
+      setAutoSaveExpiresAt(null);
+      return;
+    }
+    const saved = saveAutoSaveSnapshot({
+      inputText: rawInput,
+      globalCookiesText,
+      globalCookiesFileName,
+      perLinkCookies,
+      episodeNamingEnabled,
+      includeTitleInFilename,
+      seriesName,
+      startEpisodeNumber,
+    });
+    setAutoSaveExpiresAt(saved ? saved.expiresAt : null);
+    setAutoSaveNow(Date.now());
+  };
+
+  const handleClearAutoSaveNow = () => {
+    clearAutoSaveSnapshot();
+    setAutoSaveExpiresAt(null);
+    setGlobalCookiesText('');
+    setGlobalCookiesFileName('');
+    setPerLinkCookies({});
+    setRawInput('');
+    setSeriesName('');
+    setStartEpisodeNumber(1);
+    setEpisodeNamingEnabled(true);
+    setIncludeTitleInFilename(true);
+  };
+
+  const autoSaveRemainingLabel =
+    autoSave1hEnabled && autoSaveExpiresAt && autoSaveExpiresAt > autoSaveNow
+      ? formatRemainingTime(autoSaveExpiresAt, lang, autoSaveNow)
+      : null;
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -282,7 +436,40 @@ export default function App() {
     }
   }, [history]);
 
-  const extraction = useMemo(() => extractDouyinLinks(rawInput), [rawInput]);
+  const activePlatforms = useMemo(
+    () => buildActivePlatforms(customFeatures),
+    [customFeatures]
+  );
+
+  const supportedSummary = useMemo(
+    () => buildSupportedSummary(activePlatforms),
+    [activePlatforms]
+  );
+
+  const dynamicPasteTitle = useMemo(
+    () =>
+      lang === 'km'
+        ? `បិទភ្ជាប់ Link ${supportedSummary} (គ្មានដែនកំណត់)`
+        : `Paste ${supportedSummary} Links (Unlimited)`,
+    [lang, supportedSummary]
+  );
+
+  const dynamicPastePlaceholder = useMemo(() => {
+    const samples = activePlatforms
+      .map((p) => p.sampleUrl)
+      .filter((u): u is string => Boolean(u))
+      .slice(0, 4);
+    const intro =
+      lang === 'km'
+        ? `Paste Link វីដេអូ ${supportedSummary} ចូលទីនេះ (អាច Paste ម្តងច្រើន Link ឬអត្ថបទ Share ផ្ទាល់)...\nឧទាហរណ៍៖\n`
+        : `Paste one or unlimited ${supportedSummary} links or raw share messages here...\nExample:\n`;
+    return `${intro}${samples.join('\n')}`;
+  }, [activePlatforms, lang, supportedSummary]);
+
+  const extraction = useMemo(
+    () => extractDouyinLinks(rawInput, activePlatforms),
+    [rawInput, activePlatforms]
+  );
 
   const resolvedLimit = useMemo(() => {
     const total = extraction.validLinks.length;
@@ -320,11 +507,13 @@ export default function App() {
 
   const recordHistory = useCallback((item: DouyinVideoItem) => {
     if (!item.awemeId) return;
+    const isKuaishou = item.platform === 'kuaishou';
     const entry: HistoryEntry = {
       awemeId: item.awemeId,
       sourceUrl: item.sourceUrl,
-      title: item.title || `Douyin_${item.awemeId}`,
-      author: item.author || 'Douyin Creator',
+      platform: item.platform || 'douyin',
+      title: item.title || `${isKuaishou ? 'Kuaishou' : 'Douyin'}_${item.awemeId}`,
+      author: item.author || (isKuaishou ? 'Kuaishou Creator' : 'Douyin Creator'),
       cover: item.cover || '',
       duration: item.duration || 0,
       mediaType: item.mediaType || 'video',
@@ -343,46 +532,156 @@ export default function App() {
       formatChoice: PreferredFormat,
       signal?: AbortSignal
     ) => {
+      const matched = matchPlatformForUrl(sourceUrl, activePlatforms);
+      const guessedKey = matched?.key || 'douyin';
+      const guessedLabel = matched?.label || 'Douyin';
+
+      // Custom platforms added in Admin Manager without a built-in native parser
+      // are immediately queued with a one-click Copy Link & Open Tool action.
+      if (matched && !matched.isNativeEngine && !matched.supportsMetadata) {
+        let hostTitle = sourceUrl;
+        try {
+          const u = new URL(sourceUrl);
+          hostTitle = `${matched.label} · ${u.hostname}${u.pathname.slice(0, 40)}`;
+        } catch {
+          // Keep sourceUrl as title
+        }
+        setQueue((prev) =>
+          prev.map((q) =>
+            q.id === itemId
+              ? {
+                  ...q,
+                  platform: matched.key,
+                  platformLabel: matched.label,
+                  status: 'ready',
+                  selected: false,
+                  awemeId: `ext_${itemId}`,
+                  title: hostTitle,
+                  author: matched.label,
+                  qualities: [],
+                  selectedQualityLabel: '',
+                  hasAudio: false,
+                  requiresExternalTool: true,
+                  externalToolUrl: matched.externalToolUrl,
+                  externalToolLabel: matched.externalToolLabel || matched.label,
+                  noticeMessage:
+                    lang === 'km'
+                      ? 'ភ្ជាប់ពី Admin Manager — ចុច Copy & Open ដើម្បីប្រើឧបករណ៍។'
+                      : 'Synced from Admin Manager — click Copy & Open to launch tool.',
+                  progress: 0,
+                  errorMessage: undefined,
+                }
+              : q
+          )
+        );
+        return;
+      }
+
+      const resolvedCookieText =
+        perLinkCookies[sourceUrl]?.rawText || globalCookiesText || '';
+
       try {
         const res = await fetch('/api/parse', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url: sourceUrl }),
+          body: JSON.stringify({
+            url: sourceUrl,
+            ...(resolvedCookieText ? { cookies: resolvedCookieText } : {}),
+          }),
           signal,
         });
 
         const text = await res.text();
-        let data: any = {};
+        let data: Record<string, unknown> = {};
         try {
-          data = JSON.parse(text);
+          data = JSON.parse(text) as Record<string, unknown>;
         } catch {
-          data = { error: text.slice(0, 100) || 'Failed to extract video' };
+          data = { error: text.slice(0, 120) || 'Failed to extract video' };
         }
 
         if (!res.ok) {
-          throw new Error(data?.error || `Failed to extract video (${res.status})`);
+          const errMsg =
+            typeof data.error === 'string' && data.error
+              ? data.error
+              : `Failed to extract video (${res.status})`;
+          setQueue((prev) =>
+            prev.map((q) =>
+              q.id === itemId
+                ? {
+                    ...q,
+                    platform: guessedKey,
+                    platformLabel: guessedLabel,
+                    status: 'error',
+                    selected: false,
+                    errorMessage: errMsg,
+                  }
+                : q
+            )
+          );
+          return;
         }
 
+        const resolvedPlatform =
+          data.platform === 'kuaishou'
+            ? 'kuaishou'
+            : data.platform === 'tiktok'
+              ? 'tiktok'
+              : data.platform === 'hongguo'
+                ? 'hongguo'
+                : data.platform === 'youtube'
+                  ? 'youtube'
+                  : 'douyin';
+        const resolvedLabel =
+          resolvedPlatform === 'kuaishou'
+            ? 'Kuaishou'
+            : resolvedPlatform === 'tiktok'
+              ? 'TikTok Drama'
+              : resolvedPlatform === 'hongguo'
+                ? 'Hongguo'
+                : resolvedPlatform === 'youtube'
+                  ? 'YouTube'
+                  : 'Douyin';
         const qualities = Array.isArray(data.qualities) ? data.qualities : [];
-        const defaultQuality = pickDefaultQuality(qualities, formatChoice);
+        const hasAudio = Boolean(data.hasAudio);
+        const defaultQuality = pickDefaultQuality(qualities, formatChoice, hasAudio);
+        const requiresExternalTool =
+          Boolean(data.requiresExternalTool) && qualities.length === 0;
+        const adminExternalUrl =
+          matched?.externalToolUrl && /^https?:\/\//i.test(matched.externalToolUrl)
+            ? matched.externalToolUrl
+            : undefined;
+        const noticeMessage =
+          typeof data.noticeMessage === 'string' && data.noticeMessage
+            ? lang === 'km' && resolvedPlatform === 'youtube' && requiresExternalTool
+              ? 'បានទាញព័ត៌មានវីដេអូ YouTube! ចុចមើល ឬ Copy & Open ដើម្បីទាញយក។'
+              : data.noticeMessage
+            : undefined;
 
         setQueue((prev) =>
           prev.map((q) =>
             q.id === itemId
               ? {
                   ...q,
+                  platform: resolvedPlatform,
+                  platformLabel: resolvedLabel,
                   status: 'ready',
-                  selected: true,
+                  selected: !requiresExternalTool,
                   awemeId: String(data.awemeId),
-                  title: String(data.title || `Douyin_${data.awemeId}`),
-                  author: String(data.author || 'Douyin Creator'),
+                  videoId: typeof data.videoId === 'string' ? data.videoId : undefined,
+                  title: String(data.title || `${resolvedLabel}_${data.awemeId}`),
+                  author: String(data.author || `${resolvedLabel} Creator`),
                   cover: typeof data.cover === 'string' ? data.cover : '',
                   duration: Number(data.duration || 0),
                   mediaType: data.mediaType === 'images' ? 'images' : 'video',
-                  images: Array.isArray(data.images) ? data.images : [],
+                  images: Array.isArray(data.images) ? (data.images as string[]) : [],
                   qualities,
                   selectedQualityLabel: defaultQuality,
-                  hasAudio: Boolean(data.hasAudio),
+                  hasAudio,
+                  requiresExternalTool,
+                  externalToolUrl: adminExternalUrl,
+                  externalToolLabel:
+                    matched?.externalToolLabel || (lang === 'km' ? `បើក ${resolvedLabel}` : `Open ${resolvedLabel}`),
+                  noticeMessage,
                   progress: 0,
                   errorMessage: undefined,
                 }
@@ -411,6 +710,8 @@ export default function App() {
             q.id === itemId
               ? {
                   ...q,
+                  platform: guessedKey,
+                  platformLabel: guessedLabel,
                   status: 'error',
                   selected: false,
                   errorMessage: message,
@@ -420,7 +721,7 @@ export default function App() {
         );
       }
     },
-    []
+    [activePlatforms, globalCookiesText, lang, perLinkCookies]
   );
 
   const handleExtractVideos = async () => {
@@ -432,16 +733,33 @@ export default function App() {
     setIsExtracting(true);
     setExtractStats({ done: 0, total: linksToProcess.length });
 
-    const newItems: DouyinVideoItem[] = linksToProcess.map((url, index) => ({
-      id: `${Date.now()}-${index}-${Math.random().toString(36).slice(2, 7)}`,
-      sourceUrl: url,
-      status: 'parsing',
-      selected: false,
-      qualities: [],
-      selectedQualityLabel: '',
-      progress: 0,
-      addedAt: Date.now(),
-    }));
+    const existingMaxEp =
+      queueMode === 'replace'
+        ? 0
+        : queue.reduce((max, item) => Math.max(max, item.episodeNumber || 0), 0);
+    const baseEp = queueMode === 'replace' ? startEpisodeNumber : Math.max(startEpisodeNumber, existingMaxEp + 1);
+
+    const newItems: DouyinVideoItem[] = linksToProcess.map((url, index) => {
+      const matched = matchPlatformForUrl(url, activePlatforms);
+      const rowCookie = perLinkCookies[url];
+      const cookieLabel = rowCookie
+        ? summarizeCookieBadge(rowCookie.rawText, rowCookie.fileName)
+        : undefined;
+      return {
+        id: `${Date.now()}-${index}-${Math.random().toString(36).slice(2, 7)}`,
+        sourceUrl: url,
+        platform: matched?.key || 'douyin',
+        platformLabel: matched?.label || 'Douyin',
+        status: 'parsing',
+        selected: false,
+        episodeNumber: baseEp + index,
+        cookieLabel,
+        qualities: [],
+        selectedQualityLabel: '',
+        progress: 0,
+        addedAt: Date.now(),
+      };
+    });
 
     setQueue((prev) => (queueMode === 'replace' ? newItems : [...newItems, ...prev]));
 
@@ -476,6 +794,12 @@ export default function App() {
   ): Promise<{ blob: Blob; filename: string } | null> => {
     if (!item.awemeId) return null;
 
+    const maxEpInQueue = Math.max(
+      item.episodeNumber || 0,
+      ...queue.map((q) => q.episodeNumber || 0),
+      startEpisodeNumber + Math.max(0, queue.length - 1)
+    );
+
     if (item.mediaType === 'images' && item.images && item.images.length > 0) {
       const zip = new JSZip();
       for (let i = 0; i < item.images.length; i++) {
@@ -490,21 +814,63 @@ export default function App() {
         );
       }
       const blob = await zip.generateAsync({ type: 'blob' });
-      const base = sanitizeFilePart(item.title || '', `NTB-Douyin-${item.awemeId}`);
+      const base = episodeNamingEnabled
+        ? formatEpisodeFilename({
+            siteBrand: 'NTB-Downloader',
+            seriesName,
+            episodeNumber: item.episodeNumber,
+            maxEpisodeNumber: maxEpInQueue,
+            videoTitle: item.title,
+            includeTitle: includeTitleInFilename,
+            ext: 'zip',
+            fallbackBase: item.title || `NTB-Douyin-${item.awemeId}`,
+          }).replace(/\.zip$/i, '')
+        : sanitizeFilePart(item.title || '', `NTB-Douyin-${item.awemeId}`);
       return { blob, filename: `${base}-photos.zip` };
     }
 
+    const isKuaishou = item.platform === 'kuaishou';
+    const isYouTube = item.platform === 'youtube';
+    const isTikTok = item.platform === 'tiktok';
+    const isHongguo = item.platform === 'hongguo';
+    const filePrefix = isKuaishou
+      ? 'NTB-Kuaishou'
+      : isYouTube
+        ? 'NTB-YouTube'
+        : isTikTok
+          ? 'NTB-TikTok'
+          : isHongguo
+            ? 'NTB-Hongguo'
+            : 'NTB-Douyin';
+
+    const isAudioSelection = item.selectedQualityLabel === '__audio__';
+    const targetExt = isAudioSelection ? 'mp3' : 'mp4';
+    const standardizedStem = episodeNamingEnabled
+      ? formatEpisodeFilename({
+          siteBrand: 'NTB-Downloader',
+          seriesName,
+          episodeNumber: item.episodeNumber,
+          maxEpisodeNumber: maxEpInQueue,
+          videoTitle: item.title,
+          includeTitle: includeTitleInFilename,
+          ext: targetExt,
+          fallbackBase: item.title || `${filePrefix}-${item.awemeId}`,
+        }).replace(/\.(mp4|mp3)$/i, '')
+      : sanitizeFilePart(item.title || '', `${filePrefix}-${item.awemeId}`);
+
     const endpoint = buildDownloadEndpoint({
       awemeId: item.awemeId,
+      platform: item.platform,
       qualityLabel: item.selectedQualityLabel,
-      filename: item.title || `NTB-Douyin-${item.awemeId}`,
+      filename: standardizedStem,
     });
 
     const response = await fetch(endpoint);
     if (!response.ok || !response.body) {
       let errText = `Download failed (${response.status})`;
       try {
-        const errJson = await response.json();
+        const rawErr = await response.text();
+        const errJson = JSON.parse(rawErr) as { error?: string };
         if (errJson?.error) errText = errJson.error;
       } catch {
         // Ignore parse error
@@ -536,8 +902,7 @@ export default function App() {
     const mimeType = isAudio ? 'audio/mpeg' : 'video/mp4';
     const ext = isAudio ? 'mp3' : 'mp4';
     const blob = new Blob(chunks as BlobPart[], { type: mimeType });
-    const base = sanitizeFilePart(item.title || '', `NTB-Douyin-${item.awemeId}`);
-    return { blob, filename: `${base}.${ext}` };
+    return { blob, filename: `${standardizedStem}.${ext}` };
   };
 
   const downloadSingleItem = async (item: DouyinVideoItem) => {
@@ -573,6 +938,7 @@ export default function App() {
         (item) =>
           item.selected &&
           item.awemeId &&
+          !item.requiresExternalTool &&
           (item.status === 'ready' || item.status === 'completed' || item.status === 'error')
       ),
     [queue]
@@ -622,9 +988,14 @@ export default function App() {
         try {
           const result = await fetchMediaBlobWithProgress(item);
           if (result) {
-            let fileName = `${String(itemIndex + 1).padStart(2, '0')}_${result.filename}`;
+            // Standardized NTB-Downloader-EP01.mp4 filenames already sort sequentially in ZIP
+            let fileName = result.filename;
             if (usedNames.has(fileName)) {
-              fileName = `${String(itemIndex + 1).padStart(2, '0')}_${item.awemeId}_${result.filename}`;
+              const dot = fileName.lastIndexOf('.');
+              fileName =
+                dot > 0
+                  ? `${fileName.slice(0, dot)}-${item.awemeId}${fileName.slice(dot)}`
+                  : `${fileName}-${item.awemeId}`;
             }
             usedNames.add(fileName);
             masterZip.file(fileName, result.blob);
@@ -652,7 +1023,10 @@ export default function App() {
     if (Object.keys(masterZip.files).length > 0) {
       const zipBlob = await masterZip.generateAsync({ type: 'blob' });
       const stamp = new Date().toISOString().slice(0, 10);
-      triggerBlobDownload(zipBlob, `NTB-Douyin-Batch-${stamp}.zip`);
+      const zipStem = seriesName.trim()
+        ? `NTB-Downloader-${seriesName.trim().replace(/[^a-zA-Z0-9\u1780-\u17FF_-]+/g, '-')}-${stamp}`
+        : `NTB-Downloader-Batch-${stamp}`;
+      triggerBlobDownload(zipBlob, `${zipStem}.zip`);
     }
 
     setZipProgress({ active: false, done: 0, total: 0 });
@@ -663,7 +1037,8 @@ export default function App() {
     let selectedSoFar = 0;
     setQueue((prev) =>
       prev.map((item) => {
-        const eligible = item.status === 'ready' || item.status === 'completed';
+        const eligible =
+          (item.status === 'ready' || item.status === 'completed') && !item.requiresExternalTool;
         if (eligible && selectedSoFar < count) {
           selectedSoFar++;
           return { ...item, selected: true };
@@ -677,7 +1052,7 @@ export default function App() {
     setQueue((prev) =>
       prev.map((item) => {
         if (item.status === 'parsing') return item;
-        if (!item.awemeId) return { ...item, selected: false };
+        if (!item.awemeId || item.requiresExternalTool) return { ...item, selected: false };
         return { ...item, selected: checked };
       })
     );
@@ -752,8 +1127,10 @@ export default function App() {
 
   const allSelectableChecked =
     counts.all > 0 &&
-    queue.some((q) => Boolean(q.awemeId)) &&
-    queue.filter((q) => Boolean(q.awemeId)).every((q) => q.selected);
+    queue.some((q) => Boolean(q.awemeId) && !q.requiresExternalTool) &&
+    queue
+      .filter((q) => Boolean(q.awemeId) && !q.requiresExternalTool)
+      .every((q) => q.selected);
 
   return (
     <div id="top" className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#090D16] dark:text-slate-100">
@@ -930,7 +1307,7 @@ export default function App() {
                     htmlFor="douyin-links-input"
                     className="text-sm font-semibold text-slate-900 dark:text-white"
                   >
-                    {t.pasteSectionTitle}
+                    {dynamicPasteTitle}
                   </label>
                   <div className="flex flex-wrap items-center gap-2">
                     <button
@@ -965,6 +1342,19 @@ export default function App() {
                   </div>
                 </div>
 
+                {/* Synced Platforms Strip (auto-updated from Admin Manager) */}
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="font-medium text-slate-600 dark:text-slate-300">
+                    {lang === 'km' ? 'គាំទ្រ៖' : 'Supports:'}
+                  </span>
+                  {activePlatforms.map((plat, idx) => (
+                    <span key={plat.key} className="inline-flex items-center gap-2">
+                      {idx > 0 && <span aria-hidden="true">·</span>}
+                      <span className={getPlatformBadgeClass(plat.badgeColor)}>{plat.label}</span>
+                    </span>
+                  ))}
+                </div>
+
                 <textarea
                   id="douyin-links-input"
                   ref={textareaRef}
@@ -974,9 +1364,9 @@ export default function App() {
                     if (clipboardMessage) setClipboardMessage('');
                   }}
                   rows={8}
-                  placeholder={t.pastePlaceholder}
+                  placeholder={dynamicPastePlaceholder}
                   spellCheck={false}
-                  className="mt-3 w-full resize-y rounded-lg border border-slate-200 bg-slate-50 p-3.5 font-mono text-xs leading-relaxed text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:border-rose-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-rose-500 dark:focus:bg-slate-950"
+                  className="mt-2.5 w-full resize-y rounded-lg border border-slate-200 bg-slate-50 p-3.5 font-mono text-xs leading-relaxed text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:border-rose-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-rose-500 dark:focus:bg-slate-950"
                 />
               </div>
 
@@ -985,6 +1375,16 @@ export default function App() {
                   <span className="font-medium text-slate-700 dark:text-slate-200">
                     {t.linksDetected(extraction.validLinks.length)}
                   </span>
+                  {activePlatforms
+                    .filter((plat) => (extraction.platformCounts[plat.key] || 0) > 0)
+                    .map((plat) => (
+                      <span key={plat.key} className="inline-flex items-center gap-2">
+                        <span aria-hidden="true">·</span>
+                        <span className={getPlatformBadgeClass(plat.badgeColor)}>
+                          {plat.label}: {extraction.platformCounts[plat.key]}
+                        </span>
+                      </span>
+                    ))}
                   {extraction.duplicateCount > 0 && (
                     <>
                       <span aria-hidden="true">·</span>
@@ -1186,6 +1586,41 @@ export default function App() {
               </div>
             </div>
           </div>
+
+          <CookiesManagerCard
+            lang={lang}
+            globalCookiesText={globalCookiesText}
+            globalCookiesFileName={globalCookiesFileName}
+            onGlobalCookiesChange={(text, fileName) => {
+              setGlobalCookiesText(text);
+              setGlobalCookiesFileName(fileName);
+            }}
+            linkMatches={extraction.matches}
+            perLinkCookies={perLinkCookies}
+            onPerLinkCookieChange={(url, entry) => {
+              setPerLinkCookies((prev) => {
+                const next = { ...prev };
+                if (!entry) {
+                  delete next[url];
+                } else {
+                  next[url] = entry;
+                }
+                return next;
+              });
+            }}
+            episodeNamingEnabled={episodeNamingEnabled}
+            onEpisodeNamingEnabledChange={setEpisodeNamingEnabled}
+            includeTitleInFilename={includeTitleInFilename}
+            onIncludeTitleInFilenameChange={setIncludeTitleInFilename}
+            seriesName={seriesName}
+            onSeriesNameChange={setSeriesName}
+            startEpisodeNumber={startEpisodeNumber}
+            onStartEpisodeNumberChange={setStartEpisodeNumber}
+            autoSave1hEnabled={autoSave1hEnabled}
+            onAutoSave1hEnabledChange={handleToggleAutoSave1h}
+            autoSaveRemainingLabel={autoSaveRemainingLabel}
+            onClearAutoSaveNow={handleClearAutoSaveNow}
+          />
         </section>
 
         <AdSlot slotKey="mid_workspace" config={siteConfig} ads={ads} className="mb-6" />
@@ -1373,7 +1808,11 @@ export default function App() {
                           <div className="flex items-center gap-2.5">
                             <input
                               type="checkbox"
-                              disabled={!item.awemeId || item.status === 'parsing'}
+                              disabled={
+                                !item.awemeId ||
+                                item.status === 'parsing' ||
+                                Boolean(item.requiresExternalTool)
+                              }
                               checked={item.selected}
                               onChange={(e) =>
                                 setQueue((prev) =>
@@ -1385,9 +1824,23 @@ export default function App() {
                               className="h-4 w-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 disabled:opacity-40 dark:border-slate-600 dark:bg-slate-800"
                               aria-label={`Select item ${idx + 1}`}
                             />
-                            <span className="font-mono text-xs text-slate-400 tabular-nums">
-                              {String(idx + 1).padStart(2, '0')}
-                            </span>
+                            <input
+                              type="number"
+                              min={1}
+                              max={9999}
+                              value={item.episodeNumber ?? idx + 1}
+                              onChange={(e) => {
+                                const val = Math.max(1, Math.min(9999, Number(e.target.value) || 1));
+                                setQueue((prev) =>
+                                  prev.map((q) =>
+                                    q.id === item.id ? { ...q, episodeNumber: val } : q
+                                  )
+                                );
+                              }}
+                              title={lang === 'km' ? 'លេខរៀងភាគ (EP)' : 'Episode number'}
+                              aria-label={`Episode number for item ${idx + 1}`}
+                              className="w-12 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-center font-mono text-xs font-semibold text-rose-600 tabular-nums focus:border-rose-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-rose-400"
+                            />
                           </div>
                         </td>
 
@@ -1422,7 +1875,34 @@ export default function App() {
                                 {item.title || item.sourceUrl}
                               </p>
                               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 tabular-nums dark:text-slate-400">
-                                {item.author && <span className="truncate max-w-[140px]">@{item.author}</span>}
+                                {(item.platformLabel || item.platform) && (
+                                  <span
+                                    className={getPlatformBadgeClass(
+                                      activePlatforms.find((p) => p.key === item.platform)
+                                        ?.badgeColor ||
+                                        (item.platform === 'kuaishou'
+                                          ? 'amber'
+                                          : item.platform === 'youtube'
+                                            ? 'red'
+                                            : 'rose')
+                                    )}
+                                  >
+                                    {item.platformLabel ||
+                                      (item.platform === 'kuaishou'
+                                        ? 'Kuaishou'
+                                        : item.platform === 'youtube'
+                                          ? 'YouTube'
+                                          : 'Douyin')}
+                                  </span>
+                                )}
+                                {item.author && (
+                                  <>
+                                    {(item.platformLabel || item.platform) && (
+                                      <span aria-hidden="true">·</span>
+                                    )}
+                                    <span className="truncate max-w-[140px]">@{item.author}</span>
+                                  </>
+                                )}
                                 {item.duration ? (
                                   <>
                                     <span aria-hidden="true">·</span>
@@ -1442,6 +1922,11 @@ export default function App() {
                                   </>
                                 ) : null}
                               </div>
+                              {item.noticeMessage && (
+                                <p className="mt-1 text-[11px] leading-snug text-amber-700 dark:text-amber-400">
+                                  {item.noticeMessage}
+                                </p>
+                              )}
                             </div>
                           </div>
                         </td>
@@ -1527,7 +2012,7 @@ export default function App() {
                                 <span>{t.statusError}</span>
                               </span>
                               {item.errorMessage && (
-                                <p className="max-w-[160px] truncate text-[11px] text-red-500/90" title={item.errorMessage}>
+                                <p className="max-w-[200px] truncate text-[11px] text-red-500/90" title={item.errorMessage}>
                                   {item.errorMessage}
                                 </p>
                               )}
@@ -1538,17 +2023,48 @@ export default function App() {
                         {/* Row Actions */}
                         <td className="py-3.5 pl-3 pr-5 text-right align-middle">
                           <div className="inline-flex items-center justify-end gap-1.5">
-                            {item.awemeId && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => setPreviewItem(item)}
-                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                                  title={t.btnPreview}
-                                  aria-label={t.btnPreview}
-                                >
-                                  <Eye className="h-3.5 w-3.5" />
-                                </button>
+                            {item.awemeId && (!item.requiresExternalTool || item.videoId) && (
+                              <button
+                                type="button"
+                                onClick={() => setPreviewItem(item)}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                                title={t.btnPreview}
+                                aria-label={t.btnPreview}
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                            {item.awemeId && item.requiresExternalTool ? (
+                              <a
+                                href={
+                                  item.externalToolUrl && /^https?:\/\//i.test(item.externalToolUrl)
+                                    ? item.externalToolUrl
+                                    : item.sourceUrl
+                                }
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => {
+                                  navigator.clipboard?.writeText(item.sourceUrl).catch(() => {});
+                                  setCopiedRowId(item.id);
+                                  window.setTimeout(
+                                    () => setCopiedRowId((prev) => (prev === item.id ? null : prev)),
+                                    1800
+                                  );
+                                }}
+                                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-xs font-medium text-white transition-colors hover:bg-rose-600 whitespace-nowrap shrink-0 dark:bg-slate-100 dark:text-slate-950 dark:hover:bg-rose-600 dark:hover:text-white"
+                              >
+                                <span>
+                                  {copiedRowId === item.id
+                                    ? lang === 'km'
+                                      ? 'បាន Copy!'
+                                      : 'Copied!'
+                                    : item.externalToolLabel ||
+                                      (lang === 'km' ? 'Copy & បើក' : 'Copy & Open')}
+                                </span>
+                                <ExternalLink className="h-3.5 w-3.5" />
+                              </a>
+                            ) : (
+                              item.awemeId && (
                                 <button
                                   type="button"
                                   disabled={item.status === 'downloading'}
@@ -1558,7 +2074,7 @@ export default function App() {
                                   <Download className="h-3.5 w-3.5" />
                                   <span>{t.btnDownloadSingle}</span>
                                 </button>
-                              </>
+                              )
                             )}
                             <button
                               type="button"
@@ -1583,7 +2099,11 @@ export default function App() {
         </section>
 
         {/* Custom Download Features Added by Admin */}
-        <CustomFeaturesSection features={customFeatures} lang={lang} />
+        <CustomFeaturesSection
+          features={customFeatures}
+          lang={lang}
+          hidden={siteConfig.hideCustomFeatures}
+        />
 
         {/* Invite Friends Section */}
         <InviteFriendsSection

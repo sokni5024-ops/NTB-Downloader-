@@ -42,6 +42,7 @@ export interface SiteConfig {
   inviteBaseUrl: string;
   hideDouyinSaverBrand: boolean;
   hideDouyinSaverFooter: boolean;
+  hideCustomFeatures: boolean;
 }
 
 export interface AdLinkItem {
@@ -98,4 +99,5 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   inviteBaseUrl: '',
   hideDouyinSaverBrand: true,
   hideDouyinSaverFooter: false,
+  hideCustomFeatures: false,
 };

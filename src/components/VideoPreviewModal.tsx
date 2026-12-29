@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Download, Images, Loader2, X } from 'lucide-react';
+import { Download, ExternalLink, Images, Loader2, X } from 'lucide-react';
 import JSZip from 'jszip';
 import type { DouyinVideoItem, Language } from '../types/downloader';
 import { TRANSLATIONS } from '../i18n/translations';
@@ -33,8 +33,15 @@ export function VideoPreviewModal({
   if (!item || !item.awemeId) return null;
 
   const isSlideshow = item.mediaType === 'images' && item.images && item.images.length > 0;
+  const isYouTubeEmbed =
+    item.platform === 'youtube' && Boolean(item.videoId) && item.qualities.length === 0;
+  const safeExternalUrl =
+    item.externalToolUrl && /^https?:\/\//i.test(item.externalToolUrl)
+      ? item.externalToolUrl
+      : '';
   const videoStreamUrl = buildDownloadEndpoint({
     awemeId: item.awemeId,
+    platform: item.platform,
     qualityLabel: item.selectedQualityLabel === '__audio__' ? '' : item.selectedQualityLabel,
     filename: item.title || `NTB-${item.awemeId}`,
   });
@@ -117,6 +124,16 @@ export function VideoPreviewModal({
                 ))}
               </div>
             </div>
+          ) : isYouTubeEmbed && item.videoId ? (
+            <div className="aspect-video w-full overflow-hidden rounded-lg bg-black">
+              <iframe
+                src={`https://www.youtube.com/embed/${encodeURIComponent(item.videoId)}?rel=0`}
+                title={item.title || 'YouTube preview'}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                className="h-full w-full border-0"
+              />
+            </div>
           ) : (
             <video
               controls
@@ -151,6 +168,18 @@ export function VideoPreviewModal({
               )}
               <span>{t.btnDownloadPhotosZip}</span>
             </button>
+          ) : item.requiresExternalTool ? (
+            <a
+              href={safeExternalUrl || item.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-rose-700 whitespace-nowrap shrink-0"
+            >
+              <span>
+                {item.externalToolLabel || (lang === 'km' ? 'បើកឧបករណ៍' : 'Open Tool')}
+              </span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
           ) : (
             <button
               type="button"

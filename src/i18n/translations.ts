@@ -88,13 +88,13 @@ export const TRANSLATIONS: Record<
     navInvite: 'អញ្ជើញមិត្ត',
     navAdmin: 'Admin',
     navAction: 'បិទភ្ជាប់ Link',
-    heroTitle: 'ទាញយកវីដេអូ Douyin គ្មាន Logo ជាក្រុម',
+    heroTitle: 'ទាញយកវីដេអូ Douyin & Kuaishou គ្មាន Logo ជាក្រុម',
     heroSubtitle:
-      'បិទភ្ជាប់ Link វីដេអូ Douyin គ្មានដែនកំណត់ (Unlimited) ជ្រើសរើសចំនួនវីដេអូដែលត្រូវការ ហើយទាញយកព្រមគ្នាក្នុងគុណភាព HD។',
+      'បិទភ្ជាប់ Link វីដេអូ Douyin ឬ Kuaishou គ្មានដែនកំណត់ (Unlimited) ជ្រើសរើសចំនួនវីដេអូដែលត្រូវការ ហើយទាញយកព្រមគ្នាក្នុងគុណភាព HD។',
     poweredBy: 'ដំណើរការដោយ douyinsaver.com',
-    pasteSectionTitle: 'បិទភ្ជាប់ Link វីដេអូ Douyin (គ្មានដែនកំណត់)',
+    pasteSectionTitle: 'បិទភ្ជាប់ Link Douyin / Kuaishou (គ្មានដែនកំណត់)',
     pastePlaceholder:
-      'Paste Link វីដេអូ Douyin ចូលទីនេះ (អាច Paste ម្តងច្រើន Link ឬអត្ថបទ Copy ពី Douyin ផ្ទាល់)...\nឧទាហរណ៍៖\nhttps://v.douyin.com/iRNBho6W/\nhttps://www.douyin.com/video/7123456789012345678',
+      'Paste Link វីដេអូ Douyin ឬ Kuaishou ចូលទីនេះ (អាច Paste ម្តងច្រើន Link ឬអត្ថបទ Share ផ្ទាល់)...\nឧទាហរណ៍៖\nhttps://v.douyin.com/iRNBho6W/\nhttps://www.kuaishou.com/short-video/3x89v6et6kaxnd4',
     btnPasteClipboard: 'Paste ពី Clipboard',
     btnSampleLink: 'សាកល្បង Link គំរូ',
     btnClearInput: 'សម្អាត',
@@ -146,11 +146,11 @@ export const TRANSLATIONS: Record<
     btnRemove: 'លុប',
     emptyQueueTitle: 'មិនទាន់មានវីដេអូក្នុងបញ្ជីនៅឡើយទេ',
     emptyQueueDesc:
-      'សូម Paste Link វីដេអូ Douyin នៅប្រអប់ខាងលើ រួចជ្រើសរើសចំនួនវីដេអូ និងចុច "ទាញយកទិន្នន័យវីដេអូ"។',
+      'សូម Paste Link វីដេអូ Douyin ឬ Kuaishou នៅប្រអប់ខាងលើ រួចជ្រើសរើសចំនួនវីដេអូ និងចុច "ទាញយកទិន្នន័យវីដេអូ"។',
     guideTitle: 'របៀបប្រើប្រាស់ NTB Downloader',
-    guideStep1Title: '០១. Copy Link ពី Douyin',
+    guideStep1Title: '០១. Copy Link ពី Douyin / Kuaishou',
     guideStep1Desc:
-      'បើកកម្មវិធី Douyin ចុច Share រួច Copy Link វីដេអូមួយ ឬច្រើនវីដេអូតាមតម្រូវការ។',
+      'បើកកម្មវិធី Douyin ឬ Kuaishou ចុច Share រួច Copy Link វីដេអូមួយ ឬច្រើនវីដេអូតាមតម្រូវការ។',
     guideStep2Title: '០២. Paste និងជ្រើសរើសចំនួន',
     guideStep2Desc:
       'Paste Link ចូលប្រអប់គ្មានដែនកំណត់ រួចជ្រើសរើសចំនួនវីដេអូដែលអ្នកចង់ទាញយក (ឧ. 5, 10, 20 ឬទាំងអស់)។',
@@ -166,7 +166,7 @@ export const TRANSLATIONS: Record<
     slideshowNotice: (count) => `ប្រភេទរូបភាពស្លាយ (${count} សន្លឹក)`,
     btnDownloadPhotosZip: 'ទាញយករូបភាពទាំងអស់ (ZIP)',
     clipboardError: 'មិនអាចអាន Clipboard បានទេ សូមចុច Ctrl+V ដើម្បី Paste ដោយផ្ទាល់។',
-    footerNote: 'NTB Downloader · Batch Douyin Media Utility',
+    footerNote: 'NTB Downloader · Batch Douyin & Kuaishou Media Utility',
   },
   en: {
     brand: 'NTB Downloader',
@@ -175,13 +175,13 @@ export const TRANSLATIONS: Record<
     navInvite: 'Invite Friends',
     navAdmin: 'Admin',
     navAction: 'Paste Links',
-    heroTitle: 'Batch Douyin Video Downloader Without Watermark',
+    heroTitle: 'Batch Douyin & Kuaishou Downloader Without Watermark',
     heroSubtitle:
-      'Paste unlimited Douyin links at once, choose the exact number of videos to fetch or download, and save HD MP4 or MP3 files.',
+      'Paste unlimited Douyin or Kuaishou links at once, choose the exact number of videos to fetch or download, and save HD MP4 or MP3 files.',
     poweredBy: 'Powered by douyinsaver.com',
-    pasteSectionTitle: 'Paste Douyin Video Links (Unlimited)',
+    pasteSectionTitle: 'Paste Douyin / Kuaishou Links (Unlimited)',
     pastePlaceholder:
-      'Paste one or unlimited Douyin links or raw Douyin share messages here...\nExample:\nhttps://v.douyin.com/iRNBho6W/\nhttps://www.douyin.com/video/7123456789012345678',
+      'Paste one or unlimited Douyin or Kuaishou links or raw share messages here...\nExample:\nhttps://v.douyin.com/iRNBho6W/\nhttps://www.kuaishou.com/short-video/3x89v6et6kaxnd4',
     btnPasteClipboard: 'Paste Clipboard',
     btnSampleLink: 'Sample Link',
     btnClearInput: 'Clear',
@@ -233,11 +233,11 @@ export const TRANSLATIONS: Record<
     btnRemove: 'Remove',
     emptyQueueTitle: 'No videos in your download queue yet',
     emptyQueueDesc:
-      'Paste one or more Douyin links above, choose how many videos to extract, and click "Extract & Prepare Videos".',
+      'Paste one or more Douyin or Kuaishou links above, choose how many videos to extract, and click "Extract & Prepare Videos".',
     guideTitle: 'How to Use NTB Downloader',
-    guideStep1Title: '01. Copy Douyin Links',
+    guideStep1Title: '01. Copy Douyin / Kuaishou Links',
     guideStep1Desc:
-      'Open Douyin, tap Share, and copy one or dozens of video links—share captions are extracted automatically.',
+      'Open Douyin or Kuaishou, tap Share, and copy one or dozens of video links—share captions are extracted automatically.',
     guideStep2Title: '02. Paste & Set Video Count',
     guideStep2Desc:
       'Paste unlimited links into the input box and select the exact batch count (5, 10, 20, custom, or all).',
@@ -253,6 +253,6 @@ export const TRANSLATIONS: Record<
     slideshowNotice: (count) => `Image slideshow (${count} photos)`,
     btnDownloadPhotosZip: 'Download All Photos (ZIP)',
     clipboardError: 'Clipboard permission denied. Press Ctrl+V / Cmd+V directly in the box.',
-    footerNote: 'NTB Downloader · Batch Douyin Media Utility powered by DouyinSaver',
+    footerNote: 'NTB Downloader · Batch Douyin & Kuaishou Media Utility',
   },
 };

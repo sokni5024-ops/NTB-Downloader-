@@ -55,6 +55,7 @@
         "inviteBaseUrl": { "type": "string", "minLength": 0, "maxLength": 300 },
         "hideDouyinSaverBrand": { "type": "boolean" },
         "hideDouyinSaverFooter": { "type": "boolean" },
+        "hideCustomFeatures": { "type": "boolean" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
@@ -84,6 +85,7 @@
         "inviteBaseUrl",
         "hideDouyinSaverBrand",
         "hideDouyinSaverFooter",
+        "hideCustomFeatures",
         "updatedAt"
       ]
     },
